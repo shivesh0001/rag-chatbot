@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chatbot</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <main class="app">
+        <aside class="sidebar">
+            <h1>RAG chatbot</h1>
+
+            <label>Gemini API Key</label>
+            <input type="password" id="apiKey" placeholder="API key">
+            <div class="key-actions">
+                <button id="saveKeyButton">Save key</button>
+                <button id="removeKeyButton" class="delete-button" type="button">Remove</button>
+            </div>
+            <p id="keyStatus" class="status"></p>
+
+            <button id="uploadButton">Upload PDF</button>
+            <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden>
+            <p id="uploadStatus" class="status"></p>
+
+            <section>
+                <div class="section-title">
+                    <h2>Documents</h2>
+                    <span id="documentCount">0</span>
+                </div>
+                <div id="documentList" class="list muted">Loading...</div>
+                <p id="documentStatus" class="status"></p>
+            </section>
+
+            <section>
+                <div class="section-title">
+                    <h2>Chats</h2>
+                    <button id="newChatButton" class="small-button">New</button>
+                </div>
+                <div id="chatList" class="list muted">No chats yet.</div>
+            </section>
+        </aside>
+
+        <section class="chat">
+            <div id="chatMessages" class="messages">
+                <div class="empty-chat">Ask a question.</div>
+            </div>
+
+            <form id="chatForm" class="chat-form">
+                <input type="text" id="questionInput" placeholder="Ask a question..." autocomplete="off">
+                <button type="submit" id="sendButton">Send</button>
+            </form>
+            <p id="chatStatus" class="status"></p>
+        </section>
+    </main>
+
+    <script src="/static/script.js?v=7"></script>
+</body>
+</html>
