@@ -47,7 +47,7 @@ Open:
 http://127.0.0.1:5000
 ```
 
-Enter and save a Gemini API key in the app, upload a PDF, then ask questions.
+Enter and save a Gemini API key in the app, upload one or more PDFs, then ask questions. PDFs are processed sequentially, and the upload status reports which files succeeded or failed.
 
 ## Main decisions
 
@@ -65,7 +65,7 @@ Enter and save a Gemini API key in the app, upload a PDF, then ask questions.
 - very basic frontend as its a mvp.
 - Basic 2 step rag , Not an agentic/hybrid rag architechture.
 - No reranker,retrieval uses embedding similarity only.
-- Very large PDFs may take time because embeddings are generated during upload.
+- Large PDFs or large upload batches may take time because files are processed sequentially and embeddings are generated during upload.
 
 ## AI tools used
 

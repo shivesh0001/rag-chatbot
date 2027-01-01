@@ -363,31 +363,51 @@ def delete_api_key():
 
 @app.route("/api/upload", methods=["POST"])
 def upload_pdf():
+    files = request.files.getlist("files")
+    if not files:
+        files = request.files.getlist("file")
 
-    file = request.files.get("file")
     api_key = get_saved_api_key()
 
-    if not file:
-        return jsonify({"error": "No PDF selected"}), 400
+    if not files:
+        return jsonify({"error": "No PDFs selected"}), 400
 
     if not api_key:
         return jsonify({"error": "Gemini API key is required"}), 400
 
-    if not file.filename.lower().endswith(".pdf"):
-        return jsonify({"error": "Only PDF files are supported"}), 400
+    results = [
+        process_pdf_file(file, api_key)
+        for file in files
+    ]
+
+    return jsonify({
+        "results": results,
+        "uploaded": sum(1 for result in results if result["success"]),
+        "failed": sum(1 for result in results if not result["success"])
+    })
+
+
+def process_pdf_file(file, api_key):
+    filename = file.filename or ""
+
+    if not filename.lower().endswith(".pdf"):
+        return {"filename": filename, "success": False, "error": "Only PDF files are supported"}
 
     pdf_bytes = file.read()
 
     if not pdf_bytes:
-        return jsonify({"error": "The PDF is empty"}), 400
+        return {"filename": filename, "success": False, "error": "The PDF is empty"}
 
-    # Extract text from every page.
     try:
         pdf = pymupdf.open(stream=pdf_bytes, filetype="pdf")
 
         if pdf.is_encrypted:
             pdf.close()
-            return jsonify({"error": "Password-protected PDFs are not supported"}), 400
+            return {
+                "filename": filename,
+                "success": False,
+                "error": "Password-protected PDFs are not supported"
+            }
 
         page_count = pdf.page_count
         chunks = []
@@ -412,12 +432,14 @@ def upload_pdf():
         pdf.close()
 
     except Exception:
-        return jsonify({"error": "Could not read this PDF"}), 400
+        return {"filename": filename, "success": False, "error": "Could not read this PDF"}
 
     if not chunks:
-        return jsonify({
+        return {
+            "filename": filename,
+            "success": False,
             "error": "No extractable text found in this PDF"
-        }), 400
+        }
 
     # Generate actual embeddings using the visitor's API key.
     try:
@@ -425,10 +447,12 @@ def upload_pdf():
         chunks = generate_embeddings(client, chunks)
 
     except Exception:
-        app.logger.exception("Gemini embedding failed")
-        return jsonify({
+        app.logger.exception("Gemini embedding failed for %s", filename)
+        return {
+            "filename": filename,
+            "success": False,
             "error": "Embedding failed. Check your Gemini API key and quota."
-        }), 400
+        }
 
     # Save the document and all its chunks in one transaction.
     try:
@@ -440,7 +464,7 @@ def upload_pdf():
                 VALUES (%s, %s)
                 RETURNING id
                 """,
-                (file.filename, page_count)
+                (filename, page_count)
             )
 
             document_id = cur.fetchone()[0]
@@ -464,19 +488,21 @@ def upload_pdf():
                     )
                 )
 
-        return jsonify({
-            "message": "PDF indexed successfully",
+        return {
             "document_id": document_id,
-            "filename": file.filename,
+            "filename": filename,
             "page_count": page_count,
-            "chunks_created": len(chunks)
-        })
+            "chunks_created": len(chunks),
+            "success": True
+        }
 
     except Exception:
-        app.logger.exception("Database storage failed")
-        return jsonify({
+        app.logger.exception("Database storage failed for %s", filename)
+        return {
+            "filename": filename,
+            "success": False,
             "error": "Could not save the document to the database"
-        }), 500
+        }
 
 
 # ---------------- DOCUMENT LIST ----------------

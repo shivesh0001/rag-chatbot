@@ -362,9 +362,9 @@ uploadButton.addEventListener("click", () => pdfInput.click());
 newChatButton.addEventListener("click", createChat);
 
 pdfInput.addEventListener("change", async () => {
-    const file = pdfInput.files[0];
+    const files = Array.from(pdfInput.files);
 
-    if (!file) return;
+    if (files.length === 0) return;
 
     if (!hasApiKey) {
         showStatus(uploadStatus, "Enter API key first.", true);
@@ -373,10 +373,10 @@ pdfInput.addEventListener("change", async () => {
     }
 
     const formData = new FormData();
-    formData.append("file", file);
+    files.forEach(file => formData.append("files", file));
 
     uploadButton.disabled = true;
-    showStatus(uploadStatus, "Uploading...");
+    showStatus(uploadStatus, `Uploading ${files.length} PDF${files.length === 1 ? "" : "s"}...`);
 
     try {
         const response = await fetch("/api/upload", {
@@ -384,8 +384,13 @@ pdfInput.addEventListener("change", async () => {
             body: formData
         });
 
-        await readResponse(response);
-        showStatus(uploadStatus, "Uploaded.");
+        const data = await readResponse(response);
+        const failures = data.results.filter(result => !result.success);
+        const message = failures.length
+            ? `Uploaded ${data.uploaded} of ${files.length}. ${failures.map(result => `${result.filename || "PDF"}: ${result.error}`).join(" ")}`
+            : `Uploaded ${data.uploaded} PDF${data.uploaded === 1 ? "" : "s"}.`;
+
+        showStatus(uploadStatus, message, failures.length > 0);
         await loadDocuments();
 
     } catch (error) {
