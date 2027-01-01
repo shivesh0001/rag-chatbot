@@ -30,6 +30,7 @@ MIN_CHUNK_WORDS = 30
 RETRIEVAL_TOP_K = 5
 RETRIEVAL_CANDIDATES = 8
 MIN_RETRIEVAL_SIMILARITY = 0.25
+MAX_SIMILARITY_GAP = 0.10
 
 
 # ---------------- DATABASE ----------------
@@ -196,6 +197,31 @@ def save_chat_message(conn, chat_id, role, content, sources=None):
         """,
         (chat_id,)
     )
+
+
+def filter_retrieved_rows(rows):
+    if not rows:
+        return []
+
+    best_similarity = float(rows[0][4])
+    minimum_similarity = max(
+        MIN_RETRIEVAL_SIMILARITY,
+        best_similarity - MAX_SIMILARITY_GAP
+    )
+
+    return [
+        row for row in rows
+        if float(row[4]) >= minimum_similarity
+    ][:RETRIEVAL_TOP_K]
+
+
+def filter_cited_sources(answer, sources):
+    cited_ids = set(re.findall(r"\[(S\d+)\]", answer))
+
+    if cited_ids:
+        return [source for source in sources if source["id"] in cited_ids]
+
+    return sources[:1]
 
 
 # ---------------- TEXT CHUNKING ----------------
@@ -700,6 +726,8 @@ def chat():
                 )
             ).fetchall()
 
+        rows = filter_retrieved_rows(rows)
+
         if not rows:
             with get_db() as conn:
                 document_count = conn.execute(
@@ -808,6 +836,8 @@ USER QUESTION:
             }
             for source in source_map.values()
         ]
+
+        sources = filter_cited_sources(answer, sources)
 
         with get_db() as conn:
             save_chat_message(conn, chat_id, "assistant", answer, sources)

@@ -20,9 +20,17 @@ let documents = [];
 let chats = [];
 let activeChatId = null;
 let hasApiKey = false;
+let requestInProgress = false;
 
 saveKeyButton.addEventListener("click", saveApiKey);
 removeKeyButton.addEventListener("click", removeApiKey);
+
+window.addEventListener("beforeunload", event => {
+    if (!requestInProgress) return;
+
+    event.preventDefault();
+    event.returnValue = "";
+});
 
 function showStatus(element, message, isError = false) {
     element.textContent = message;
@@ -408,6 +416,7 @@ chatForm.addEventListener("submit", async event => {
     addMessage("user", question);
     questionInput.value = "";
     sendButton.disabled = true;
+    requestInProgress = true;
 
     const pendingMessage = addMessage("assistant", "Thinking...");
 
@@ -441,6 +450,7 @@ chatForm.addEventListener("submit", async event => {
         pendingMessage.querySelector(".message-content").textContent = `Error: ${error.message}`;
     } finally {
         sendButton.disabled = false;
+        requestInProgress = false;
         questionInput.focus();
     }
 });
